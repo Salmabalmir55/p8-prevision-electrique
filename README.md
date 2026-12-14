@@ -34,7 +34,8 @@ attendent la fin réussie du pipeline. État attendu de `docker compose ps -a` :
 `api-staging` et `api-prod` en *healthy*, `prometheus` et `grafana` en *Up*, `pipeline` en
 *Exited (0)*.
 
-Pour tout arrêter : `docker compose down`.
+Pour tout arrêter : `docker compose down`. Le déploiement par environnement, la promotion d'une
+version et le retour arrière sont décrits dans [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
 
 ### Adresses et ports
 
@@ -207,6 +208,9 @@ requirements/ dépendances figées (api, train, dev)
   sont perdues au redémarrage d'une API.
 - Les API n'ont pas d'authentification (service interne, ports publiés pour la démonstration).
 - Le LSTM n'est pas retenu à long terme (12,21 % de MAPE à 180 jours).
+- Le jeu de test (2017) sert à la fois à choisir le modèle de chaque horizon et à valider le
+  contrôle qualité : les MAPE annoncés sont donc légèrement optimistes (pas de jeu de validation
+  séparé).
 - Le remote DVC distant n'est pas encore configuré : le pipeline retélécharge la source publique
   et vérifie son empreinte SHA-256.
 
