@@ -24,6 +24,13 @@ jobs:
     timeout-minutes: 60
     env:
       REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Remote DVC sur Backblaze B2 (protocole S3) : clé restreinte stockée dans les secrets GitHub.
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
       # Branche de comparaison : la cible de la PR, develop par défaut (push sur main).
       REFERENCE: origin/${{ github.base_ref || 'develop' }}
     steps:
@@ -45,7 +52,12 @@ jobs:
       - name: Installer les dépendances
         run: pip install -r requirements.txt
 
-      - name: Reproduire le pipeline (téléchargement, entraînement, évaluation, empaquetage)
+      # Sans « || true » : un échec du stockage (clé invalide, artefacts jamais poussés) doit
+      # faire échouer le job au lieu de laisser le pipeline continuer sur des données absentes.
+      - name: Récupérer données et modèles depuis le remote B2
+        run: dvc pull -v
+
+      - name: Reproduire le pipeline (seules les étapes modifiées sont relancées)
         run: dvc repro
 
       - name: Valider le modèle produit
