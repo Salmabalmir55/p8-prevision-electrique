@@ -1,0 +1,37 @@
+groups:
+  - name: forecast-api
+    rules:
+      - alert: ApiInjoignable
+        expr: up{job="forecast-api"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "API {{ $labels.environment }} injoignable depuis 1 min"
+
+      - alert: ModeleNonCharge
+        expr: forecast_model_loaded == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "API {{ $labels.environment }} : aucun modèle chargé (lancer dvc repro)"
+
+      - alert: ErreursServeur
+        expr: sum by (environment) (rate(forecast_http_requests_total{status=~"5.."}[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Taux d'erreurs 5xx élevé en {{ $labels.environment }}"
+
+      - alert: LatenceElevee
+        expr: histogram_quantile(0.95, sum by (le, environment) (rate(forecast_http_request_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Latence p95 supérieure à 1 s en {{ $labels.environment }}"
+
+      - alert: DegradationDuModele
+        expr: forecast_observations_count > 0 and forecast_rolling_mape_percent > forecast_mape_threshold_percent
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "MAPE glissant au-dessus du seuil en {{ $labels.environment }} : réentraîner le modèle"
