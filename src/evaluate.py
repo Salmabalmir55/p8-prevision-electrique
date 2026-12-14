@@ -56,7 +56,8 @@ def plot_long_forecasts(detail: pd.DataFrame, destination) -> None:
     axe.plot(detail["date"], detail["actual"], color="black", linewidth=2, label="réel")
     for colonne in [c for c in detail.columns if c not in ("date", "actual")]:
         axe.plot(detail["date"], detail[colonne], linewidth=1.2, label=colonne)
-    axe.set_title("Prévision à 180 jours depuis le 31/12/2016")
+    origine = detail["date"].min() - pd.Timedelta(days=1)
+    axe.set_title(f"Prévision à {len(detail)} jours depuis le {origine:%d/%m/%Y}")
     axe.set_ylabel("Consommation (GWh / jour)")
     axe.legend(ncol=6, fontsize=8, loc="lower left")
     axe.grid(alpha=0.3)
