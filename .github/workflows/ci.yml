@@ -7,6 +7,9 @@ on:
   pull_request:
     branches: [main, develop]
 
+permissions:
+  contents: read
+
 # Une nouvelle exécution sur la même branche annule la précédente.
 concurrency:
   group: ci-${{ github.ref }}
@@ -18,10 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Récupérer le dépôt
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Installer Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -31,10 +34,34 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Analyse statique (ruff)
-        run: ruff check src tests
+        run: ruff check src tests scripts
 
       - name: Formatage homogène (ruff format)
-        run: ruff format --check src tests
+        run: ruff format --check src tests scripts
 
       - name: Tests unitaires
         run: pytest -v
+
+  images:
+    name: Construction des images Docker
+    runs-on: ubuntu-latest
+    needs: qualite
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
+
+      - name: Construire l'image de service (cible api)
+        run: docker build --target api -t p8-api:ci .
+
+      - name: Construire l'image du pipeline (cible train)
+        run: docker build --target train -t p8-train:ci .
+
+      - name: Démarrer l'API et vérifier la sonde de vie
+        run: |
+          docker run -d --name api-ci -e APP_ENV=dev -p 8000:8000 p8-api:ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:8000/health; then exit 0; fi
+            sleep 3
+          done
+          docker logs api-ci
+          exit 1
