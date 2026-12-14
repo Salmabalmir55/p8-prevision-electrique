@@ -1,0 +1,11 @@
+# Charge les tableaux de bord JSON du dossier monté dans le conteneur.
+apiVersion: 1
+
+providers:
+  - name: prevision-electrique
+    folder: Prévision électrique
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
