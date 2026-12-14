@@ -9,13 +9,15 @@ Routes :
 - GET  /model    modèles servis, performances de backtest et traçabilité ;
 - POST /predict  prévision court terme (≤ seuil) ou long terme ;
 - POST /observations  valeur réelle observée : erreur de prévision et MAPE glissant ;
-- GET  /monitoring    état du suivi des erreurs (MAPE glissant, seuil, alerte).
+- GET  /monitoring    état du suivi des erreurs (MAPE glissant, seuil, alerte) ;
+- GET  /metrics       métriques Prometheus (trafic, latence, modèle, erreurs de prévision).
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 from datetime import date as Date
 from functools import lru_cache
@@ -24,11 +26,12 @@ from pathlib import Path
 import joblib
 import pandas as pd
 import yaml
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from src.common import ROOT
 from src.error_tracking import ErrorTracker
+from src.monitoring import CONTENT_TYPE, Monitoring
 
 ENVIRONNEMENTS = {"dev", "staging", "prod"}
 logger = logging.getLogger("api")
@@ -141,6 +144,19 @@ def create_app(config: EnvironmentConfig | None = None, model_path: Path | str |
     app.state.service = None
     suivi = ErrorTracker(config.alert_mape_percent)
     app.state.error_tracker = suivi
+    monitoring = Monitoring(config.environment)
+    app.state.monitoring = monitoring
+
+    @app.middleware("http")
+    async def mesurer(request, call_next):
+        debut = time.perf_counter()
+        reponse = await call_next(request)
+        route = request.scope.get("route")
+        # Gabarit de la route (et non l'URL) : peu de séries différentes dans Prometheus.
+        monitoring.record_request(
+            route.path if route else "inconnu", reponse.status_code, time.perf_counter() - debut
+        )
+        return reponse
 
     def charger_modele() -> ForecastService | None:
         if app.state.service is None:
@@ -150,6 +166,7 @@ def create_app(config: EnvironmentConfig | None = None, model_path: Path | str |
                 logger.warning(str(erreur))
                 return None
             logger.info("Modèle %s chargé depuis %s", app.state.service.bundle["model_version"], chemin)
+            monitoring.set_model(app.state.service.bundle["model_version"])
         return app.state.service
 
     def service_requis() -> ForecastService:
@@ -208,6 +225,7 @@ def create_app(config: EnvironmentConfig | None = None, model_path: Path | str |
         valeurs = service.forecast(horizon)
         jours = service.dates(horizon)
         suivi.remember(jours, valeurs)
+        monitoring.record_prediction(service.term(horizon), service.model_name(horizon))
         return {
             "environment": config.environment,
             "model_version": service.bundle["model_version"],
@@ -231,6 +249,11 @@ def create_app(config: EnvironmentConfig | None = None, model_path: Path | str |
     @app.get("/monitoring")
     def monitoring_state() -> dict:
         return {"environment": config.environment, **suivi.summary()}
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics() -> Response:
+        monitoring.update_errors(suivi.summary())
+        return Response(content=monitoring.render(), media_type=CONTENT_TYPE)
 
     return app
 
