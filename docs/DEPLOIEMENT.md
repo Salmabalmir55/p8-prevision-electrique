@@ -12,7 +12,8 @@ trois environnements (`dev`, `staging`, `prod`) avec Docker Compose.
   environnements suivants avec la **même étiquette** ; annuler, c'est redémarrer avec l'étiquette
   précédente.
 - Le modèle n'est pas dans l'image : le dossier `models/` est monté en lecture seule. Il est produit
-  par le service `pipeline` (`dvc repro`).
+  par le service `pipeline` (`dvc repro`). Les API servent `models/production_model.joblib`, le
+  **meilleur modèle promu** par l'étape `promote` : un modèle moins bon n'est jamais servi.
 
 | Environnement | Service Compose | Port | Rôle |
 |---|---|---|---|
@@ -78,6 +79,21 @@ en production**.
 
 > Testé sur ce dépôt : déploiement de `1.0.0` en production, promotion vers `1.0.1`, puis retour à
 > `1.0.0` ; l'API répond `ready` à chaque étape et `docker inspect` confirme l'image utilisée.
+
+### Retour arrière du modèle (et non de l'image)
+
+Le modèle servi est versionné par DVC : son empreinte est dans `dvc.lock` (Git), son contenu dans le
+remote B2. Pour servir un modèle plus ancien :
+
+```powershell
+git log --oneline -- dvc.lock                    # trouver le commit du modèle voulu
+git checkout <commit> -- dvc.lock                # dvc.lock tel qu'il était à ce moment
+dvc pull models/production_model.joblib          # restaure ce modèle depuis le remote
+docker compose restart api-dev api-staging api-prod
+git checkout HEAD -- dvc.lock                    # remet le dvc.lock courant (rien à commiter)
+```
+
+Vérifier ensuite `/model` : le champ `model_version` doit être celui de l'ancien modèle.
 
 ## Vérifier un environnement
 

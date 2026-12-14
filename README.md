@@ -58,11 +58,12 @@ flowchart LR
     SRC[(Open Power System Data<br/>consommation journalière)] -->|dvc repro| PIPE
     subgraph PIPE[Pipeline DVC - service pipeline]
         direction LR
-        D[download<br/>SHA-256] --> P[prepare<br/>contrôle qualité] --> T[train<br/>5 modèles] --> E[evaluate<br/>backtest] --> K[package<br/>modèle retenu]
+        D[download<br/>SHA-256] --> P[prepare<br/>contrôle qualité] --> T[train<br/>5 modèles] --> E[evaluate<br/>backtest] --> K[package<br/>modèle retenu] --> R[promote<br/>meilleur modèle]
     end
     T -. paramètres et métriques .-> ML[MLflow :5000]
     E -. métriques .-> ML
-    K --> M[(models/forecaster.joblib)]
+    R --> M[(models/production_model.joblib)]
+    PIPE <-->|dvc push / pull| B2[(Backblaze B2<br/>remote DVC)]
     M --> DEV[api-dev :8001<br/>APP_ENV=dev]
     M --> STG[api-staging :8002<br/>APP_ENV=staging]
     M --> PRD[api-prod :8003<br/>APP_ENV=prod]
@@ -95,6 +96,7 @@ backtest, seuils de qualité) sont dans `params.yaml`.
 | `train` | entraîne naïf, Ridge, ARIMA, Prophet et LSTM ; chaque exécution est tracée dans MLflow |
 | `evaluate` | backtest à origine glissante (7 jours et 180 jours), sélection par horizon, contrôle qualité |
 | `package` | empaquette le modèle retenu avec sa traçabilité (version, paramètres, performances) |
+| `promote` | compare le nouveau modèle au meilleur modèle connu ; ne le copie dans `models/production_model.joblib` (celui que les API servent) que s'il est meilleur |
 
 Rejouer le pipeline hors Docker (Python 3.11 ou 3.12) :
 
@@ -108,6 +110,31 @@ python -m pytest
 
 `dvc repro` ne relance que les étapes dont une dépendance a changé. Les données brutes et les
 modèles ne sont jamais dans Git : `dvc.lock` enregistre leurs empreintes.
+
+### Données et modèles partagés : DVC + Backblaze B2
+
+Les fichiers volumineux (données, modèles) sont stockés dans un **bucket privé Backblaze B2**
+(remote DVC `b2remote`, protocole S3) ; Git ne garde que leurs empreintes (`dvc.lock`). L'adresse du
+bucket est dans `.dvc/config` (aucun secret). Les clés d'accès ne sont **jamais** dans le dépôt :
+elles viennent de variables d'environnement (en CI, des secrets GitHub).
+
+```powershell
+$env:AWS_ACCESS_KEY_ID = "<keyID de la clé restreinte>"
+$env:AWS_SECRET_ACCESS_KEY = "<applicationKey>"
+$env:AWS_DEFAULT_REGION = "eu-central-003"
+$env:AWS_REQUEST_CHECKSUM_CALCULATION = "when_required"
+$env:AWS_RESPONSE_CHECKSUM_VALIDATION = "when_required"
+dvc pull          # récupère données et modèles à la version de dvc.lock
+dvc push          # envoie les nouveaux artefacts (après dvc repro)
+```
+
+**Le démarrage à froid n'a pas besoin de ces clés** : `docker compose up --build -d` retélécharge la
+source publique (empreinte SHA-256 vérifiée) et rejoue le pipeline. Le remote sert à partager
+les artefacts entre membres et à la CI (`dvc pull` avant `dvc repro`), pas à démarrer le projet.
+
+**Promotion du meilleur modèle** : à chaque `dvc repro`, l'étape `promote` calcule un score (MAPE
+court terme + MAPE long terme du modèle retenu) et le compare à `reports/best_metrics.json`. Un
+modèle moins bon n'est jamais servi : `models/production_model.joblib` reste celui du meilleur score.
 
 ## Résultats
 
@@ -211,8 +238,11 @@ requirements/ dépendances figées (api, train, dev)
 - Le jeu de test (2017) sert à la fois à choisir le modèle de chaque horizon et à valider le
   contrôle qualité : les MAPE annoncés sont donc légèrement optimistes (pas de jeu de validation
   séparé).
-- Le remote DVC distant n'est pas encore configuré : le pipeline retélécharge la source publique
-  et vérifie son empreinte SHA-256.
+- Le LSTM n'est pas reproductible à l'identique d'une machine à l'autre (MAPE à 180 jours : 12,2 %
+  sous Windows, 13,4 % sous Linux en CI) ; il n'est pas retenu, donc le modèle servi n'est pas
+  concerné.
+- Les artefacts du remote B2 sont envoyés à la main (`dvc push`) par celui qui commite un nouveau
+  `dvc.lock` ; la CI vérifie qu'ils sont bien présents (`dvc pull`) mais n'en publie pas.
 
 ## Données et licences
 
