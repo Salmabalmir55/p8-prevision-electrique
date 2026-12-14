@@ -1,2 +1,5 @@
-# Scripts shell exécutés dans les conteneurs Linux : fins de ligne LF obligatoires.
-*.sh text eol=lf
+# Fins de ligne LF partout : Windows et le runner Linux calculent les mêmes empreintes DVC (md5).
+* text=auto eol=lf
+*.pkl binary
+*.joblib binary
+*.png binary
