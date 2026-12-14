@@ -9,6 +9,8 @@ venv
 .pytest_cache
 .ruff_cache
 .dvc/cache
+.dvc/config.local
+b2.env
 .dvc/tmp
 data/raw/*
 data/processed/*

@@ -8,6 +8,7 @@ venv/
 
 # Secrets et configuration locale
 .env
+b2.env
 
 # Données et artefacts : versionnés par DVC (dvc.lock), pas par Git
 /data/raw/*
