@@ -83,6 +83,22 @@ stages:
     outs:
       - models/forecaster.joblib
 
+  promote:
+    cmd: python -m scripts.promote
+    deps:
+      - models/forecaster.joblib
+      - reports/metrics.json
+      - scripts/promote.py
+      - src/common.py
+    outs:
+      # persist: DVC ne supprime pas ces sorties avant le stage : promote.py lit le meilleur
+      # modèle précédent pour décider s'il faut le remplacer.
+      - models/production_model.joblib:
+          persist: true
+      - reports/best_metrics.json:
+          cache: false
+          persist: true
+
 plots:
   # Comparaison des prévisions à 180 jours de chaque modèle avec la consommation réelle 2017.
   - reports/forecast_long.csv:

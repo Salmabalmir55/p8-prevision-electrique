@@ -40,7 +40,7 @@ COPY --chown=app:app configs/ configs/
 RUN mkdir -p models && chown app:app models
 USER app
 ENV APP_ENV=dev \
-    MODEL_PATH=/app/models/forecaster.joblib
+    MODEL_PATH=/app/models/production_model.joblib
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
@@ -50,6 +50,7 @@ CMD ["uvicorn", "src.api:app", "--host", "0.0.0.0", "--port", "8000"]
 FROM runtime AS train
 COPY --from=train-deps /opt/venv /opt/venv
 COPY --chown=app:app src/ src/
+COPY --chown=app:app scripts/ scripts/
 COPY --chown=app:app .dvc/config .dvc/config
 COPY --chown=app:app dvc.yaml dvc.lock params.yaml .dvcignore ./
 # /mlflow : stockage du serveur MLflow quand cette image sert aussi de serveur de suivi.
