@@ -1,8 +1,9 @@
 """Réentraîne les modèles retenus sur toute la série et produit l'artefact servi par l'API.
 
-Le backtest a choisi les modèles sans regarder la période de test ; une fois ce choix
-validé, on les réentraîne sur toutes les données pour que la prévision parte du
-dernier jour observé. L'artefact embarque sa trace (exécution MLflow, empreinte des
+Le backtest choisit les modèles et valide le contrôle qualité sur la même période de test
+(pas de jeu de validation séparé : les MAPE annoncés sont donc légèrement optimistes).
+Une fois ce choix validé, on réentraîne les modèles sur toutes les données pour que la
+prévision parte du dernier jour observé. L'artefact embarque sa trace (exécution MLflow, empreinte des
 données, commit) pour qu'un modèle en service soit toujours relié à son origine.
 """
 
