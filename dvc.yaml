@@ -4,6 +4,7 @@ stages:
   download:
     cmd: python -m src.download_data
     deps:
+      - src/common.py
       - src/download_data.py
     params:
       - data.url
@@ -52,6 +53,7 @@ stages:
       - src/common.py
       - src/evaluate.py
       - src/forecasters.py
+      - src/tracking.py
     params:
       - backtest
       - evaluation
@@ -64,7 +66,6 @@ stages:
       - reports/figures/forecast_long.png:
           cache: false
 
-  
   package:
     cmd: python -m src.package
     deps:
@@ -72,8 +73,10 @@ stages:
       - data/processed/test.csv
       - models/candidates.joblib
       - reports/metrics.json
+      - src/common.py
       - src/forecasters.py
       - src/package.py
+      - src/tracking.py
     params:
       - models
       - serving
