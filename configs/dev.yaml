@@ -3,3 +3,5 @@ environment: dev
 forecast_horizon_default: 7
 forecast_horizon_max: 30
 log_level: debug
+# Seuil d'alerte du MAPE glissant (%) : large en dev, celui du contrôle qualité ailleurs.
+alert_mape_percent: 10

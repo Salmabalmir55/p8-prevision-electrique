@@ -7,7 +7,9 @@ Routes :
 - GET  /health   sonde de vie (le processus répond) ;
 - GET  /ready    sonde de disponibilité (le modèle est chargé) ;
 - GET  /model    modèles servis, performances de backtest et traçabilité ;
-- POST /predict  prévision court terme (≤ seuil) ou long terme.
+- POST /predict  prévision court terme (≤ seuil) ou long terme ;
+- POST /observations  valeur réelle observée : erreur de prévision et MAPE glissant ;
+- GET  /monitoring    état du suivi des erreurs (MAPE glissant, seuil, alerte).
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from src.common import ROOT
+from src.error_tracking import ErrorTracker
 
 ENVIRONNEMENTS = {"dev", "staging", "prod"}
 logger = logging.getLogger("api")
@@ -39,6 +42,8 @@ class EnvironmentConfig(BaseModel):
     forecast_horizon_default: int = Field(ge=1)
     forecast_horizon_max: int = Field(ge=1)
     log_level: str = "info"
+    # MAPE glissant (%) au-delà duquel la dégradation du modèle est signalée.
+    alert_mape_percent: float = Field(default=5.0, gt=0)
 
 
 def load_environment_config(environment: str | None = None) -> EnvironmentConfig:
@@ -59,6 +64,11 @@ class PredictionRequest(BaseModel):
     horizon_days: int | None = Field(
         default=None, ge=1, description="Nombre de jours à prévoir ; défaut selon l'environnement."
     )
+
+
+class ObservationRequest(BaseModel):
+    date: Date
+    consumption_gwh: float = Field(gt=0, description="Consommation réellement observée (GWh).")
 
 
 class ForecastPoint(BaseModel):
@@ -129,6 +139,8 @@ def create_app(config: EnvironmentConfig | None = None, model_path: Path | str |
     )
     app.state.config = config
     app.state.service = None
+    suivi = ErrorTracker(config.alert_mape_percent)
+    app.state.error_tracker = suivi
 
     def charger_modele() -> ForecastService | None:
         if app.state.service is None:
@@ -194,6 +206,8 @@ def create_app(config: EnvironmentConfig | None = None, model_path: Path | str |
             )
         service = service_requis()
         valeurs = service.forecast(horizon)
+        jours = service.dates(horizon)
+        suivi.remember(jours, valeurs)
         return {
             "environment": config.environment,
             "model_version": service.bundle["model_version"],
@@ -202,9 +216,21 @@ def create_app(config: EnvironmentConfig | None = None, model_path: Path | str |
             "unit": "GWh",
             "forecast": [
                 {"date": jour.date(), "consumption_gwh": round(valeur, 3)}
-                for jour, valeur in zip(service.dates(horizon), valeurs, strict=False)
+                for jour, valeur in zip(jours, valeurs, strict=False)
             ],
         }
+
+    @app.post("/observations")
+    def observations(observation: ObservationRequest) -> dict:
+        """Compare une valeur réelle à la prévision mémorisée pour cette date."""
+        erreur = suivi.observe(observation.date, observation.consumption_gwh)
+        if erreur is None:
+            raise HTTPException(status_code=404, detail="Aucune prévision mémorisée pour cette date.")
+        return {"date": observation.date, "abs_pct_error": round(erreur, 3), **suivi.summary()}
+
+    @app.get("/monitoring")
+    def monitoring_state() -> dict:
+        return {"environment": config.environment, **suivi.summary()}
 
     return app
 
