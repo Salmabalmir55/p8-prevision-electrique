@@ -50,3 +50,22 @@ def test_memory_is_bounded():
     suivi.remember(pd.date_range("2017-01-01", periods=4), [1.0, 2.0, 3.0, 4.0])
     assert suivi.observe(jour("2017-01-01"), 1.0) is None
     assert suivi.observe(jour("2017-01-04"), 4.0) == 0.0
+
+
+def test_replayed_observation_replaces_previous_one():
+    suivi = tracker_avec_previsions()
+    suivi.observe(jour("2017-01-01"), 110.0)  # erreur de 9,09 %
+    suivi.observe(jour("2017-01-02"), 200.0)  # erreur de 0 %
+    for _ in range(5):
+        suivi.observe(jour("2017-01-01"), 110.0)  # même date rejouée
+    assert suivi.observations == 2
+    assert suivi.rolling_mape == pytest.approx(4.5454, rel=1e-3)
+
+
+def test_corrected_observation_uses_latest_value():
+    suivi = tracker_avec_previsions()
+    suivi.observe(jour("2017-01-01"), 50.0)  # erreur de 100 %
+    assert suivi.alert is True
+    suivi.observe(jour("2017-01-01"), 100.0)  # valeur corrigée : erreur nulle
+    assert suivi.rolling_mape == 0.0
+    assert suivi.alert is False

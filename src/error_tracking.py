@@ -7,15 +7,17 @@ absolues en %) mesure la dégradation du modèle et déclenche une alerte au-des
 
 from __future__ import annotations
 
-from collections import deque
 from datetime import date
 
 
 class ErrorTracker:
     def __init__(self, alert_mape: float, window: int = 30, memory: int = 400):
         self.alert_mape = alert_mape
-        self.observations = 0
-        self._errors: deque[float] = deque(maxlen=window)
+        self.observations = 0  # nombre de dates distinctes observées depuis le démarrage
+        self._window = window
+        # Une erreur par date : rejouer une observation remplace l'ancienne au lieu de s'y ajouter.
+        self._errors: dict[date, float] = {}
+        self._seen: set[date] = set()
         self._forecasts: dict[date, float] = {}
         self._memory = memory
 
@@ -33,13 +35,17 @@ class ErrorTracker:
         if prevu is None:
             return None
         erreur = abs(prevu - actual) / abs(actual) * 100
-        self._errors.append(erreur)
-        self.observations += 1
+        self._errors.pop(day, None)  # la valeur la plus récente d'une date prime et redevient « récente »
+        self._errors[day] = erreur
+        while len(self._errors) > self._window:
+            del self._errors[next(iter(self._errors))]
+        self._seen.add(day)
+        self.observations = len(self._seen)
         return erreur
 
     @property
     def rolling_mape(self) -> float:
-        return sum(self._errors) / len(self._errors) if self._errors else 0.0
+        return sum(self._errors.values()) / len(self._errors) if self._errors else 0.0
 
     @property
     def alert(self) -> bool:
