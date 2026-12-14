@@ -33,3 +33,9 @@ dvc_plots/
 # Roues pip téléchargées d'avance (volumineuses)
 /wheels/*
 !/wheels/.gitkeep
+
+# Rapport CML régénéré à chaque exécution (publié dans la pull request, pas dans Git)
+reports/cml_report.md
+
+# Rapport CML régénéré à chaque exécution (publié dans la pull request, pas dans Git)
+reports/cml_report.md
