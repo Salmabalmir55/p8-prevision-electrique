@@ -171,6 +171,10 @@ Invoke-RestMethod -Method Post http://localhost:8003/observations -ContentType a
 Invoke-RestMethod http://localhost:8003/monitoring
 ```
 
+Pour protéger l'écriture, définir `API_KEY` dans `.env` (voir `.env.example`) puis relancer
+`docker compose up -d` ; ajouter ensuite `-Headers @{ "X-API-Key" = $env:API_KEY }` aux appels
+`/predict` et `/observations`.
+
 ## Supervision
 
 - **Prometheus** collecte `/metrics` des trois environnements toutes les 15 secondes (trafic,
@@ -231,9 +235,11 @@ requirements/ dépendances figées (api, train, dev)
 
 - Les prévisions sont à lire comme des démonstrations : les données s'arrêtent au 31/12/2017 et les
   prévisions démarrent le 01/01/2018.
-- Les prévisions et les observations du suivi des erreurs sont conservées **en mémoire** : elles
-  sont perdues au redémarrage d'une API.
-- Les API n'ont pas d'authentification (service interne, ports publiés pour la démonstration).
+- Le suivi des erreurs est enregistré dans un volume Docker (`api_state`) : il survit au redémarrage
+  d'une API, mais pas à la suppression du volume (`docker compose down -v`).
+- L'authentification est **facultative** : sans `API_KEY`, les API sont ouvertes (démonstration) ;
+  avec `API_KEY`, `POST /predict` et `POST /observations` exigent l'en-tête `X-API-Key`. Il n'y a pas
+  de gestion d'utilisateurs ni de chiffrement TLS (à placer derrière un proxy).
 - Le LSTM n'est pas retenu à long terme (12,21 % de MAPE à 180 jours).
 - Le jeu de test (2017) sert à la fois à choisir le modèle de chaque horizon et à valider le
   contrôle qualité : les MAPE annoncés sont donc légèrement optimistes (pas de jeu de validation
