@@ -37,7 +37,7 @@ FROM runtime AS api
 COPY --from=api-deps /opt/venv /opt/venv
 COPY --chown=app:app src/ src/
 COPY --chown=app:app configs/ configs/
-RUN mkdir -p models && chown app:app models
+RUN mkdir -p models /state && chown app:app models /state
 USER app
 ENV APP_ENV=dev \
     MODEL_PATH=/app/models/production_model.joblib

@@ -43,3 +43,36 @@ def test_alert_threshold_depends_on_environment(model_path):  # noqa: F811
         with client_for(environnement, model_path) as client:
             seuils[environnement] = client.get("/monitoring").json()["alert_threshold_percent"]
     assert seuils == {"dev": 10.0, "staging": 3.5, "prod": 3.5}
+
+
+def test_api_key_is_optional_then_enforced(model_path, monkeypatch):  # noqa: F811
+    with client_for("dev", model_path) as client:  # sans API_KEY : API ouverte comme avant
+        assert client.post("/predict", json={"horizon_days": 1}).status_code == 200
+    monkeypatch.setenv("API_KEY", "cle-de-test")
+    with client_for("dev", model_path) as client:
+        assert client.post("/predict", json={"horizon_days": 1}).status_code == 401
+        assert (
+            client.post("/predict", json={"horizon_days": 1}, headers={"X-API-Key": "mauvaise"}).status_code
+            == 401
+        )
+        assert (
+            client.post(
+                "/predict", json={"horizon_days": 1}, headers={"X-API-Key": "cle-de-test"}
+            ).status_code
+            == 200
+        )
+        # Les sondes et les métriques restent ouvertes (Docker et Prometheus).
+        assert client.get("/health").status_code == 200
+        assert client.get("/metrics").status_code == 200
+
+
+def test_error_state_is_persisted_across_app_restarts(model_path, monkeypatch, tmp_path):  # noqa: F811
+    monkeypatch.setenv("ERROR_STATE_DIR", str(tmp_path))
+    with client_for("staging", model_path) as client:
+        premier = client.post("/predict", json={"horizon_days": 1}).json()["forecast"][0]
+        client.post(
+            "/observations",
+            json={"date": premier["date"], "consumption_gwh": premier["consumption_gwh"] * 1.1},
+        )
+    with client_for("staging", model_path) as client:  # « redémarrage » : nouvelle application
+        assert client.get("/monitoring").json()["observations"] == 1

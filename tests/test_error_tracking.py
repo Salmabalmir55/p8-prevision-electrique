@@ -69,3 +69,21 @@ def test_corrected_observation_uses_latest_value():
     suivi.observe(jour("2017-01-01"), 100.0)  # valeur corrigée : erreur nulle
     assert suivi.rolling_mape == 0.0
     assert suivi.alert is False
+
+
+def test_state_survives_a_restart(tmp_path):
+    chemin = tmp_path / "etat" / "suivi.json"
+    suivi = tracker_avec_previsions(state_path=chemin)
+    suivi.observe(jour("2017-01-01"), 110.0)
+    relance = ErrorTracker(alert_mape=5.0, state_path=chemin)
+    assert relance.observations == 1
+    assert relance.rolling_mape == pytest.approx(suivi.rolling_mape)
+    # La prévision mémorisée est conservée : on peut encore observer une autre date.
+    assert relance.observe(jour("2017-01-02"), 200.0) == 0.0
+
+
+def test_corrupted_state_file_does_not_block_startup(tmp_path):
+    chemin = tmp_path / "suivi.json"
+    chemin.write_text("pas du json", encoding="utf-8")
+    suivi = ErrorTracker(alert_mape=5.0, state_path=chemin)
+    assert suivi.observations == 0 and suivi.rolling_mape == 0.0

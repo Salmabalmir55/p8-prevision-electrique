@@ -171,6 +171,10 @@ Invoke-RestMethod -Method Post http://localhost:8003/observations -ContentType a
 Invoke-RestMethod http://localhost:8003/monitoring
 ```
 
+Pour protéger l'écriture, définir `API_KEY` dans `.env` (voir `.env.example`) puis relancer
+`docker compose up -d` ; ajouter ensuite `-Headers @{ "X-API-Key" = $env:API_KEY }` aux appels
+`/predict` et `/observations`.
+
 ## Supervision
 
 - **Prometheus** collecte `/metrics` des trois environnements toutes les 15 secondes (trafic,
@@ -220,14 +224,16 @@ Copier `.env.example` en `.env` (jamais versionné). Valeurs par défaut sûres,
 | `GRAFANA_ADMIN_PASSWORD` | aucun | mot de passe de l'administrateur Grafana |
 | `MLFLOW_TRACKING_URI` | vide | serveur MLflow hors Docker ; vide : suivi local dans `./mlruns` |
 | `*_PORT` | voir ci-dessus | ports publiés |
+| `API_KEY` | vide | facultative : si définie, `POST /predict` et `POST /observations` exigent `X-API-Key` |
+| `ERROR_STATE_DIR` | `/state` (Compose) | dossier où le suivi des erreurs est enregistré ; sans valeur, en mémoire |
 | `IMAGE_TAG` | `local` | étiquette des images Docker |
 | `HOST_UID`, `HOST_GID` | 999 | utilisateur du conteneur pipeline (Linux : résultat de `id -u` et `id -g`) |
 
 ## Tests et qualité
 
 ```bash
-ruff check src tests
-ruff format --check src tests
+ruff check src tests scripts
+ruff format --check src tests scripts
 python -m pytest
 ```
 
@@ -243,6 +249,7 @@ comparaison à la référence naïve). Une intégration continue (GitHub Actions
 src/          code du pipeline et de l'API
 tests/        tests unitaires et de validation du modèle
 configs/      configuration par environnement (dev, staging, prod)
+docs/         guide de déploiement et captures de la supervision
 monitoring/   Prometheus (collecte, alertes) et Grafana (provisioning, tableau de bord)
 reports/      métriques et figures produites par le pipeline
 requirements/ dépendances figées (api, train, dev)
