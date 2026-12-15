@@ -61,6 +61,36 @@ Invoke-RestMethod http://localhost:8003/ready
 restent en place. Chaque réponse `/ready` doit afficher `status : ready`, le bon `environment` et la
 `model_version` attendue.
 
+## Promotion automatisée (GitHub Actions)
+
+Le workflow `Promotion des images` (`.github/workflows/promotion.yml`) automatise la promotion de
+l'image de service. Il se lance à la pose d'une étiquette `vX.Y.Z` ou à la main (onglet Actions,
+« Run workflow », version à saisir) :
+
+1. **publier** : construit l'image `api` et la publie dans GitHub Container Registry sous
+   `ghcr.io/<propriétaire>/p8-api`, avec deux étiquettes : la version et `sha-<commit>` ;
+2. **staging** (environnement GitHub `staging`) : démarre l'image publiée avec `APP_ENV=staging`,
+   vérifie `/health`, puis ajoute l'étiquette `staging` ;
+3. **production** (environnement GitHub `production`) : attend l'**approbation d'un relecteur**, puis
+   ajoute l'étiquette `production`.
+
+Réglage unique dans GitHub : *Settings → Environments → New environment* `production`, cocher
+*Required reviewers* et choisir le second membre de l'équipe. Sans ce réglage, la promotion en
+production n'attend aucune approbation.
+
+Récupérer une version promue sur la machine qui exécute Docker Compose :
+
+```powershell
+docker pull ghcr.io/<propriétaire>/p8-api:1.0.0
+docker tag ghcr.io/<propriétaire>/p8-api:1.0.0 p8-energy-api:1.0.0
+$env:IMAGE_TAG = "1.0.0"
+docker compose up -d --no-deps api-prod
+```
+
+Le workflow promeut des **images** ; il ne se connecte à aucun serveur. Le démarrage des conteneurs
+reste l'étape ci-dessus, exécutée par une personne. La CI étiquette aussi chaque image par le commit
+(`p8-api:<sha>`) : une image en production se relie toujours à un commit précis.
+
 ## Retour arrière
 
 Si la nouvelle version se comporte mal (sonde `/ready` en échec, alerte `ApiInjoignable` ou
