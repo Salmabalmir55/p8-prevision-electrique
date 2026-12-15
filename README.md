@@ -1,5 +1,8 @@
 # P8 — Prévision de la consommation électrique et déploiement multi-environnements
 
+[![CI MLOps](https://github.com/Salmabalmir55/p8-prevision-electrique/actions/workflows/ci.yml/badge.svg)](https://github.com/Salmabalmir55/p8-prevision-electrique/actions/workflows/ci.yml)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 Projet de fin de module DevOps / MLOps (Pr. Soufiane HAMIDA, 2026-2027), sujet **P8 — Séries
 temporelles et déploiement multi-environnements**.
 
