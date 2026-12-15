@@ -8,6 +8,7 @@ venv/
 
 # Secrets et configuration locale
 .env
+b2.env
 
 # Données et artefacts : versionnés par DVC (dvc.lock), pas par Git
 /data/raw/*
@@ -15,6 +16,9 @@ venv/
 !/data/**/.gitkeep
 /models/*
 !/models/.gitkeep
+
+# Réglages d'éditeur personnels
+.vscode/
 
 # Suivi d'expériences local
 mlruns/
@@ -33,3 +37,9 @@ dvc_plots/
 # Roues pip téléchargées d'avance (volumineuses)
 /wheels/*
 !/wheels/.gitkeep
+
+# Rapport CML régénéré à chaque exécution (publié dans la pull request, pas dans Git)
+reports/cml_report.md
+
+# Rapport CML régénéré à chaque exécution (publié dans la pull request, pas dans Git)
+reports/cml_report.md

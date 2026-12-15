@@ -1,0 +1,115 @@
+name: Promotion des images
+
+# Publie l'image de service dans GitHub Container Registry puis la promeut :
+# publication -> staging (test de santé) -> production (approbation requise).
+# Se lance à la main (version à saisir) ou à la pose d'une étiquette vX.Y.Z.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à publier (ex. 1.0.0)"
+        required: true
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: promotion
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  publier:
+    name: Construire et publier l'image
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.nom.outputs.image }}
+      version: ${{ steps.nom.outputs.version }}
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
+
+      - name: Calculer le nom de l'image et la version
+        id: nom
+        run: |
+          VERSION="${{ github.event.inputs.version || github.ref_name }}"
+          VERSION="${VERSION#v}"
+          OWNER="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "image=${REGISTRY}/${OWNER}/p8-api" >> "$GITHUB_OUTPUT"
+
+      - name: Se connecter au registre
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construire et publier (version et commit)
+        run: |
+          IMAGE='${{ steps.nom.outputs.image }}'
+          VERSION='${{ steps.nom.outputs.version }}'
+          docker build --target api -t "$IMAGE:$VERSION" -t "$IMAGE:sha-${GITHUB_SHA::7}" .
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:sha-${GITHUB_SHA::7}"
+
+  staging:
+    name: Promotion en préproduction
+    runs-on: ubuntu-latest
+    needs: publier
+    environment: staging
+    steps:
+      - name: Se connecter au registre
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tester l'image publiée (sonde de vie en staging)
+        run: |
+          IMAGE='${{ needs.publier.outputs.image }}:${{ needs.publier.outputs.version }}'
+          docker pull "$IMAGE"
+          docker run -d --name api-staging -e APP_ENV=staging -p 8000:8000 "$IMAGE"
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:8000/health; then break; fi
+            sleep 3
+            if [ "$i" = 20 ]; then docker logs api-staging; exit 1; fi
+          done
+
+      - name: Étiqueter staging
+        run: |
+          IMAGE='${{ needs.publier.outputs.image }}'
+          docker tag "$IMAGE:${{ needs.publier.outputs.version }}" "$IMAGE:staging"
+          docker push "$IMAGE:staging"
+
+  production:
+    name: Promotion en production
+    runs-on: ubuntu-latest
+    needs: [publier, staging]
+    # L'environnement « production » exige l'approbation d'un relecteur (réglage GitHub).
+    environment: production
+    steps:
+      - name: Se connecter au registre
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Étiqueter production
+        run: |
+          IMAGE='${{ needs.publier.outputs.image }}'
+          VERSION='${{ needs.publier.outputs.version }}'
+          docker pull "$IMAGE:$VERSION"
+          docker tag "$IMAGE:$VERSION" "$IMAGE:production"
+          docker push "$IMAGE:production"
+          {
+            echo "### Version $VERSION promue en production"
+            echo "Pour déployer : \`IMAGE_TAG=$VERSION docker compose up -d --no-deps api-prod\` (voir docs/DEPLOIEMENT.md)."
+          } >> "$GITHUB_STEP_SUMMARY"

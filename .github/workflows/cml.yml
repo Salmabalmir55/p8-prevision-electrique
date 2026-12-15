@@ -1,0 +1,86 @@
+name: Entraînement et rapport CML
+
+# À chaque pull request : le pipeline est rejoué et un rapport chiffré est publié en commentaire.
+# Sur main : mêmes étapes, le rapport reste dans le résumé de l'exécution.
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main]
+
+# Droits minimaux : lire le dépôt, commenter la pull request.
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: cml-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  entrainement:
+    name: Pipeline, validation du modèle et rapport
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Remote DVC sur Backblaze B2 (protocole S3) : clé restreinte stockée dans les secrets GitHub.
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      # Branche de comparaison : la cible de la PR, develop par défaut (push sur main).
+      REFERENCE: origin/${{ github.base_ref || 'develop' }}
+    steps:
+      - name: Récupérer le dépôt (historique complet pour comparer les métriques)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Installer Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+
+      - name: Installer CML
+        uses: iterative/setup-cml@v2
+
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt
+
+      # Sans « || true » : un échec du stockage (clé invalide, artefacts jamais poussés) doit
+      # faire échouer le job au lieu de laisser le pipeline continuer sur des données absentes.
+      - name: Récupérer données et modèles depuis le remote B2
+        run: dvc pull -v
+
+      - name: Reproduire le pipeline (seules les étapes modifiées sont relancées)
+        run: dvc repro
+
+      - name: Valider le modèle produit
+        run: python -m pytest -v tests/test_model_validation.py
+
+      # Les deux étapes suivantes s'exécutent même si le contrôle qualité a échoué :
+      # c'est justement dans ce cas que le rapport est utile au relecteur.
+      - name: Générer le rapport
+        if: always()
+        run: |
+          python -m scripts.cml_report "$REFERENCE"
+          cat reports/cml_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publier le rapport dans la pull request
+        if: always() && github.event_name == 'pull_request'
+        run: cml comment create --target=pr --publish reports/cml_report.md
+
+      - name: Conserver les résultats de l'exécution
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapport-cml
+          path: |
+            reports/cml_report.md
+            reports/metrics.json
+            reports/figures/forecast_long.png
