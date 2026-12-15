@@ -1,0 +1,19 @@
+{
+  "best_score": 4.191189,
+  "short": {
+    "model": "prophet",
+    "mae": 31.60905955816094,
+    "rmse": 48.08428153083073,
+    "mape": 2.299181481239302,
+    "n_origins": 52
+  },
+  "long": {
+    "model": "prophet",
+    "mae": 25.30332698378556,
+    "rmse": 38.45968379488755,
+    "mape": 1.8920075959301512,
+    "n_origins": 7
+  },
+  "source_model": "models/forecaster.joblib",
+  "production_md5": "78469190c058ae05535559493c74e782"
+}

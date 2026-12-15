@@ -3,10 +3,16 @@ stages:
   download:
     cmd: python -m src.download_data
     deps:
+    - path: src/common.py
+      hash: md5
+      md5: adefb377716d483cfa7ad747af3c056a
+      size: 3431
+      isexec: true
     - path: src/download_data.py
       hash: md5
-      md5: 68b96cac52038cf1e86da5db4fed0350
-      size: 2115
+      md5: c425b3d37dd2c024a64a2c9729e6b1e1
+      size: 2060
+      isexec: true
     params:
       params.yaml:
         data.sha256: 
@@ -27,12 +33,14 @@ stages:
       size: 217983
     - path: src/common.py
       hash: md5
-      md5: d5097e4df3ac2ff6a9bf53d1e62926be
-      size: 3531
+      md5: adefb377716d483cfa7ad747af3c056a
+      size: 3431
+      isexec: true
     - path: src/prepare_data.py
       hash: md5
-      md5: 8f8b74b2c51ddc8fda5e289368aa1661
-      size: 3878
+      md5: f2e428d8b5d27d3129969ea9257aa3ee
+      size: 3787
+      isexec: true
     params:
       params.yaml:
         data.max_gwh: 2000
@@ -61,20 +69,24 @@ stages:
       size: 97282
     - path: src/common.py
       hash: md5
-      md5: d5097e4df3ac2ff6a9bf53d1e62926be
-      size: 3531
+      md5: adefb377716d483cfa7ad747af3c056a
+      size: 3431
+      isexec: true
     - path: src/forecasters.py
       hash: md5
-      md5: 86f93a098accc8781359e88040a0a874
-      size: 16036
+      md5: fcf62b6fa31aaea7909fe0b5ea3c9bab
+      size: 15642
+      isexec: true
     - path: src/tracking.py
       hash: md5
-      md5: 5a8bfe2474bdbda1f10301605001a1ca
-      size: 2140
+      md5: 64f2652833856ef3d97007b5a1f61519
+      size: 2079
+      isexec: true
     - path: src/train.py
       hash: md5
-      md5: 790740dfca7cd28f102a9c940f3d5a77
-      size: 2686
+      md5: 4faddfb7a6aeefce95cdeb18eec0655b
+      size: 2616
+      isexec: true
     params:
       params.yaml:
         candidates:
@@ -112,8 +124,8 @@ stages:
     outs:
     - path: models/candidates.joblib
       hash: md5
-      md5: dda775d52e137175f07fe5ff0c1183b0
-      size: 13559270
+      md5: 754a080327e12d162245210e2d951205
+      size: 13559126
   evaluate:
     cmd: python -m src.evaluate
     deps:
@@ -127,24 +139,33 @@ stages:
       size: 97282
     - path: models/candidates.joblib
       hash: md5
-      md5: dda775d52e137175f07fe5ff0c1183b0
-      size: 13559270
+      md5: 754a080327e12d162245210e2d951205
+      size: 13559126
     - path: src/backtest.py
       hash: md5
-      md5: dcc4e8cea13bb0c42538bedccea98043
-      size: 1835
+      md5: 590f8ec1173b580f651332749e704085
+      size: 1788
+      isexec: true
     - path: src/common.py
       hash: md5
-      md5: d5097e4df3ac2ff6a9bf53d1e62926be
-      size: 3531
+      md5: adefb377716d483cfa7ad747af3c056a
+      size: 3431
+      isexec: true
     - path: src/evaluate.py
       hash: md5
-      md5: bbfe652d507de8f85357865b3e284662
-      size: 6232
+      md5: ced82836151d3b3069d554631a83c2ce
+      size: 6309
+      isexec: true
     - path: src/forecasters.py
       hash: md5
-      md5: 86f93a098accc8781359e88040a0a874
-      size: 16036
+      md5: fcf62b6fa31aaea7909fe0b5ea3c9bab
+      size: 15642
+      isexec: true
+    - path: src/tracking.py
+      hash: md5
+      md5: 64f2652833856ef3d97007b5a1f61519
+      size: 2079
+      isexec: true
     params:
       params.yaml:
         backtest:
@@ -161,16 +182,16 @@ stages:
     outs:
     - path: reports/figures/forecast_long.png
       hash: md5
-      md5: 26f9393184f7cb7d78491bce47019ae5
-      size: 210419
+      md5: 8b9705c361edff96f54643396ece7f3e
+      size: 220003
     - path: reports/forecast_long.csv
       hash: md5
-      md5: a40a3246c728024d19bfe06878194a38
-      size: 20312
+      md5: aa43a6d5815a683eaa0e50ded857affc
+      size: 20341
     - path: reports/metrics.json
       hash: md5
-      md5: 23635e615b89eaed05ef3ebe3b758549
-      size: 2244
+      md5: 41d243b339c088a39bc5816ef454c2b4
+      size: 2239
   package:
     cmd: python -m src.package
     deps:
@@ -184,20 +205,32 @@ stages:
       size: 97282
     - path: models/candidates.joblib
       hash: md5
-      md5: dda775d52e137175f07fe5ff0c1183b0
-      size: 13559270
+      md5: 754a080327e12d162245210e2d951205
+      size: 13559126
     - path: reports/metrics.json
       hash: md5
-      md5: 23635e615b89eaed05ef3ebe3b758549
-      size: 2244
+      md5: 41d243b339c088a39bc5816ef454c2b4
+      size: 2239
+    - path: src/common.py
+      hash: md5
+      md5: adefb377716d483cfa7ad747af3c056a
+      size: 3431
+      isexec: true
     - path: src/forecasters.py
       hash: md5
-      md5: 86f93a098accc8781359e88040a0a874
-      size: 16036
+      md5: fcf62b6fa31aaea7909fe0b5ea3c9bab
+      size: 15642
+      isexec: true
     - path: src/package.py
       hash: md5
-      md5: 046d12a1991b0581a0bc2323c268f374
-      size: 3469
+      md5: 9a41bf822fc23d20c0578ca67a663b88
+      size: 3595
+      isexec: true
+    - path: src/tracking.py
+      hash: md5
+      md5: 64f2652833856ef3d97007b5a1f61519
+      size: 2079
+      isexec: true
     params:
       params.yaml:
         models:
@@ -231,5 +264,35 @@ stages:
     outs:
     - path: models/forecaster.joblib
       hash: md5
-      md5: df5049953716e4df1cf9b94e342fda59
-      size: 713820
+      md5: 78469190c058ae05535559493c74e782
+      size: 713675
+  promote:
+    cmd: python -m scripts.promote
+    deps:
+    - path: models/forecaster.joblib
+      hash: md5
+      md5: 78469190c058ae05535559493c74e782
+      size: 713675
+    - path: reports/metrics.json
+      hash: md5
+      md5: 41d243b339c088a39bc5816ef454c2b4
+      size: 2239
+    - path: scripts/promote.py
+      hash: md5
+      md5: d077977b5bffe5875da5c71e7c8414e9
+      size: 3188
+      isexec: true
+    - path: src/common.py
+      hash: md5
+      md5: adefb377716d483cfa7ad747af3c056a
+      size: 3431
+      isexec: true
+    outs:
+    - path: models/production_model.joblib
+      hash: md5
+      md5: 78469190c058ae05535559493c74e782
+      size: 713675
+    - path: reports/best_metrics.json
+      hash: md5
+      md5: bf917bb036731426c4175cb3a9b685c3
+      size: 438
