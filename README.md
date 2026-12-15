@@ -145,9 +145,9 @@ et le modèle retenu doit battre la référence naïve.
 |---|---|---|
 | Naïf (saisonnalité 7 jours) | 4,04 | 9,04 |
 | Ridge | 2,87 | 3,64 |
-| ARIMA | 2,42 | 2,48 |
+| ARIMA | 2,42 | 2,49 |
 | **Prophet (retenu aux deux horizons)** | **2,30** | **1,89** |
-| LSTM | 3,16 | 12,21 |
+| LSTM | 3,20 | 14,32 |
 
 Le LSTM, bon à court terme, se dégrade à 180 jours : le pipeline le sait et ne le retient pas.
 
@@ -261,13 +261,12 @@ requirements/ dépendances figées (api, train, dev)
 - Les prévisions et les observations du suivi des erreurs sont conservées **en mémoire** : elles
   sont perdues au redémarrage d'une API.
 - Les API n'ont pas d'authentification (service interne, ports publiés pour la démonstration).
-- Le LSTM n'est pas retenu à long terme (12,21 % de MAPE à 180 jours).
 - Le jeu de test (2017) sert à la fois à choisir le modèle de chaque horizon et à valider le
   contrôle qualité : les MAPE annoncés sont donc légèrement optimistes (pas de jeu de validation
   séparé).
-- Le LSTM n'est pas reproductible à l'identique d'une machine à l'autre (MAPE à 180 jours : 12,2 %
-  sous Windows, 13,4 % sous Linux en CI) ; il n'est pas retenu, donc le modèle servi n'est pas
-  concerné.
+- Le LSTM n'est pas retenu à long terme et n'est pas reproductible à l'identique d'une machine à
+  l'autre (MAPE à 180 jours : 12,2 % sous Windows, 13,4 % sous Linux en CI, 14,3 % dans Docker) ;
+  le modèle servi n'est pas concerné.
 - Les artefacts du remote B2 sont envoyés à la main (`dvc push`) par celui qui commite un nouveau
   `dvc.lock` ; la CI vérifie qu'ils sont bien présents (`dvc pull`) mais n'en publie pas.
 
