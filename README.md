@@ -182,6 +182,33 @@ Invoke-RestMethod http://localhost:8003/monitoring
 - Le suivi des erreurs (`src/error_tracking.py`) mémorise les prévisions servies et calcule le MAPE
   sur une fenêtre glissante de 30 observations.
 
+### Captures
+
+Environnement local complet (`docker compose up --build -d`) : trois APIs (dev, staging, prod),
+Prometheus, Grafana et MLflow.
+
+**Tableau de bord Grafana** : trafic, latence p95, MAPE glissant et seuils d'alerte pour chaque
+environnement.
+
+![Tableau de bord Grafana](docs/images/grafana-dashboard.png)
+
+La version du modèle servie par chaque environnement est exposée par la métrique
+`forecast_model_info` :
+
+![Version du modèle servie](docs/images/grafana-version.png)
+
+**Prometheus** : les trois APIs sont collectées (`/targets`) et les cinq règles d'alerte sont
+chargées (`/alerts`).
+
+![Cibles Prometheus](docs/images/prometheus-targets.png)
+
+![Alertes Prometheus](docs/images/prometheus-alerts.png)
+
+**MLflow** : un run par exécution du pipeline, avec paramètres, métriques et artefacts de chaque
+modèle.
+
+![Expériences MLflow](docs/images/mlflow-runs.png)
+
 ## Variables d'environnement
 
 Copier `.env.example` en `.env` (jamais versionné). Valeurs par défaut sûres, sauf
