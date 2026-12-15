@@ -1,9 +1,0 @@
-{
-  "recommendations": [
-    "ms-python.python",
-    "charliermarsh.ruff",
-    "ms-azuretools.vscode-docker",
-    "iterative.dvc",
-    "redhat.vscode-yaml"
-  ]
-}

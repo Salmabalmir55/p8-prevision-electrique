@@ -17,6 +17,9 @@ b2.env
 /models/*
 !/models/.gitkeep
 
+# Réglages d'éditeur personnels
+.vscode/
+
 # Suivi d'expériences local
 mlruns/
 mlflow-data/
