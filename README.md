@@ -121,7 +121,7 @@ elles viennent de variables d'environnement (en CI, des secrets GitHub).
 ```powershell
 $env:AWS_ACCESS_KEY_ID = "<keyID de la clé restreinte>"
 $env:AWS_SECRET_ACCESS_KEY = "<applicationKey>"
-$env:AWS_DEFAULT_REGION = "eu-central-003"
+$env:AWS_DEFAULT_REGION = "us-east-005"
 $env:AWS_REQUEST_CHECKSUM_CALCULATION = "when_required"
 $env:AWS_RESPONSE_CHECKSUM_VALIDATION = "when_required"
 dvc pull          # récupère données et modèles à la version de dvc.lock
