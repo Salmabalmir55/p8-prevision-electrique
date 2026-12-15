@@ -243,8 +243,10 @@ python -m pytest
 Les tests couvrent la préparation des données, les modèles et le backtest, l'API des trois
 environnements, le suivi des erreurs, les métriques, la configuration Prometheus et Grafana, et un
 **test de validation du modèle** (seuils de performance, format des sorties, déterminisme,
-comparaison à la référence naïve). Une intégration continue (GitHub Actions) exécute `ruff` et
-`pytest` à chaque push et à chaque pull request vers `develop` ou `main`.
+comparaison à la référence naïve). Une intégration continue (GitHub Actions) exécute `ruff`, `pytest`,
+la construction des images, un audit des dépendances (`pip-audit`) et une analyse Trivy à chaque push
+et à chaque pull request vers `develop` ou `main`. Le workflow `Promotion des images` publie l'image
+et la promeut en staging puis en production avec approbation (voir `docs/DEPLOIEMENT.md`).
 
 ## Organisation du dépôt et démarche Git
 
@@ -268,9 +270,11 @@ requirements/ dépendances figées (api, train, dev)
 
 - Les prévisions sont à lire comme des démonstrations : les données s'arrêtent au 31/12/2017 et les
   prévisions démarrent le 01/01/2018.
-- Les prévisions et les observations du suivi des erreurs sont conservées **en mémoire** : elles
-  sont perdues au redémarrage d'une API.
-- Les API n'ont pas d'authentification (service interne, ports publiés pour la démonstration).
+- Le suivi des erreurs est enregistré dans un volume Docker (`api_state`) : il survit au redémarrage
+  d'une API, mais pas à la suppression du volume (`docker compose down -v`).
+- L'authentification est **facultative** : sans `API_KEY`, les API sont ouvertes (démonstration) ;
+  avec `API_KEY`, `POST /predict` et `POST /observations` exigent l'en-tête `X-API-Key`. Il n'y a pas
+  de gestion d'utilisateurs ni de chiffrement TLS (à placer derrière un proxy).
 - Le jeu de test (2017) sert à la fois à choisir le modèle de chaque horizon et à valider le
   contrôle qualité : les MAPE annoncés sont donc légèrement optimistes (pas de jeu de validation
   séparé).

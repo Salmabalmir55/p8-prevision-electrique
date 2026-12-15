@@ -6,7 +6,10 @@ compare au meilleur modèle déjà promu (`reports/best_metrics.json`) :
 - score = MAPE du modèle retenu à court terme + MAPE du modèle retenu à long terme (plus bas = mieux) ;
 - si le nouveau score est strictement meilleur, le modèle est copié dans
   `models/production_model.joblib` et le meilleur score est mis à jour ;
-- sinon le modèle de production reste en place : une régression n'est jamais servie.
+- sinon le modèle de production reste en place : une régression n'est jamais servie ;
+- exception : si `models/production_model.joblib` est absent (clone neuf : le fichier n'est pas dans
+  Git, seulement dans le remote), le modèle courant est copié pour que l'API puisse démarrer ;
+  `reports/best_metrics.json` n'est alors pas modifié.
 
 C'est l'API qui sert `production_model.joblib` : promouvoir, c'est déployer.
 
@@ -48,7 +51,8 @@ def promote(
         print("Contrôle qualité non validé : promotion refusée.")
         return False
 
-    actuel = score(rapport)
+    # Arrondi comme dans best_metrics.json : deux scores identiques ne comptent pas comme une amélioration.
+    actuel = round(score(rapport), 6)
     precedent = None
     if meilleur.exists():
         precedent = float(json.loads(meilleur.read_text(encoding="utf-8"))["best_score"])
@@ -56,13 +60,21 @@ def promote(
     print("Meilleur score précédent : " + ("aucun" if precedent is None else f"{precedent:.4f}"))
 
     if precedent is not None and actuel >= precedent:
+        if not production.exists():
+            production.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(modele, production)
+            print(
+                "Score non amélioré, mais aucun modèle de production n'existe dans ce dossier "
+                f"(clone neuf) : {production.name} créé à partir du modèle courant."
+            )
+            return True
         print("Score non amélioré : le modèle de production reste inchangé.")
         return False
 
     production.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(modele, production)
     nouveau = {
-        "best_score": round(actuel, 6),
+        "best_score": actuel,
         "short": rapport["selected"]["short"],
         "long": rapport["selected"]["long"],
         "source_model": modele.relative_to(ROOT).as_posix() if modele.is_relative_to(ROOT) else modele.name,
