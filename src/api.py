@@ -11,12 +11,18 @@ Routes :
 - POST /observations  valeur réelle observée : erreur de prévision et MAPE glissant ;
 - GET  /monitoring    état du suivi des erreurs (MAPE glissant, seuil, alerte) ;
 - GET  /metrics       métriques Prometheus (trafic, latence, modèle, erreurs de prévision).
+
+Variables facultatives :
+- API_KEY : si elle est définie, POST /predict et POST /observations exigent l'en-tête
+  X-API-Key (les sondes, /model et /metrics restent ouverts pour Docker et Prometheus) ;
+- ERROR_STATE_DIR : dossier où le suivi des erreurs est enregistré (sinon, en mémoire seulement).
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import secrets
 import time
 from contextlib import asynccontextmanager
 from datetime import date as Date
@@ -26,7 +32,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 import yaml
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from src.common import ROOT
@@ -142,7 +148,11 @@ def create_app(config: EnvironmentConfig | None = None, model_path: Path | str |
     )
     app.state.config = config
     app.state.service = None
-    suivi = ErrorTracker(config.alert_mape_percent)
+    dossier_etat = os.getenv("ERROR_STATE_DIR")
+    suivi = ErrorTracker(
+        config.alert_mape_percent,
+        state_path=Path(dossier_etat) / f"error_tracker_{config.environment}.json" if dossier_etat else None,
+    )
     app.state.error_tracker = suivi
     monitoring = Monitoring(config.environment)
     app.state.monitoring = monitoring
@@ -168,6 +178,15 @@ def create_app(config: EnvironmentConfig | None = None, model_path: Path | str |
             logger.info("Modèle %s chargé depuis %s", app.state.service.bundle["model_version"], chemin)
             monitoring.set_model(app.state.service.bundle["model_version"])
         return app.state.service
+
+    cle_attendue = os.getenv("API_KEY") or None
+
+    def verifier_cle(x_api_key: str | None = Header(default=None)) -> None:
+        """Contrôle la clé d'API sur les routes qui écrivent ou consomment du calcul."""
+        if cle_attendue is None:
+            return
+        if x_api_key is None or not secrets.compare_digest(x_api_key, cle_attendue):
+            raise HTTPException(status_code=401, detail="Clé d'API absente ou invalide (en-tête X-API-Key).")
 
     def service_requis() -> ForecastService:
         service = charger_modele()
@@ -210,7 +229,7 @@ def create_app(config: EnvironmentConfig | None = None, model_path: Path | str |
             "trace": bundle["trace"],
         }
 
-    @app.post("/predict", response_model=PredictionResponse)
+    @app.post("/predict", response_model=PredictionResponse, dependencies=[Depends(verifier_cle)])
     def predict(requete: PredictionRequest | None = None) -> dict:
         horizon = (requete.horizon_days if requete else None) or config.forecast_horizon_default
         if horizon > config.forecast_horizon_max:
@@ -238,7 +257,7 @@ def create_app(config: EnvironmentConfig | None = None, model_path: Path | str |
             ],
         }
 
-    @app.post("/observations")
+    @app.post("/observations", dependencies=[Depends(verifier_cle)])
     def observations(observation: ObservationRequest) -> dict:
         """Compare une valeur réelle à la prévision mémorisée pour cette date."""
         erreur = suivi.observe(observation.date, observation.consumption_gwh)
