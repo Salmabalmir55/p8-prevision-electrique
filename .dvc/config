@@ -1,0 +1,6 @@
+[core]
+    remote = b2remote
+['remote "b2remote"']
+    url = s3://mlops-dvc-balmir-2026/dvc-storage/p8
+    endpointurl = https://s3.us-east-005.backblazeb2.com
+    region = us-east-005
