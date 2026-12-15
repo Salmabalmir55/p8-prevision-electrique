@@ -19,6 +19,8 @@ x-api: &api
       condition: service_completed_successfully
   volumes:
     - ./models:/app/models:ro
+    # Suivi des erreurs enregistré : il survit au redémarrage d'une API (un fichier par environnement).
+    - api_state:/state
 
 services:
   mlflow:
@@ -72,6 +74,9 @@ services:
     <<: *api
     environment:
       APP_ENV: dev
+      ERROR_STATE_DIR: /state
+      # Facultative : si API_KEY est définie dans .env, /predict et /observations exigent X-API-Key.
+      API_KEY: ${API_KEY:-}
     ports:
       - "${DEV_PORT:-8001}:8000"
 
@@ -79,6 +84,9 @@ services:
     <<: *api
     environment:
       APP_ENV: staging
+      ERROR_STATE_DIR: /state
+      # Facultative : si API_KEY est définie dans .env, /predict et /observations exigent X-API-Key.
+      API_KEY: ${API_KEY:-}
     ports:
       - "${STAGING_PORT:-8002}:8000"
 
@@ -86,6 +94,9 @@ services:
     <<: *api
     environment:
       APP_ENV: prod
+      ERROR_STATE_DIR: /state
+      # Facultative : si API_KEY est définie dans .env, /predict et /observations exigent X-API-Key.
+      API_KEY: ${API_KEY:-}
     ports:
       - "${PROD_PORT:-8003}:8000"
 
@@ -122,6 +133,7 @@ services:
       - prometheus
 
 volumes:
+  api_state:
   mlflow_store:
   prometheus_data:
   grafana_data:
