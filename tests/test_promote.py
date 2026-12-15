@@ -68,6 +68,27 @@ def test_worse_model_is_not_promoted(espace):
     assert json.loads(chemins["meilleur"].read_text())["best_score"] == pytest.approx(4.2)
 
 
+def test_fresh_clone_without_production_model_gets_one(espace):
+    """Clone neuf : best_metrics.json est dans Git mais pas production_model.joblib (seulement dans B2)."""
+    chemins, ecrire = espace
+    ecrire(rapport(2.3, 1.9))
+    promote.promote(**chemins)
+    meilleur_avant = chemins["meilleur"].read_text()
+    chemins["production"].unlink()  # le clone n'a pas le modèle promu
+    assert promote.promote(**chemins) is True  # même score : pas d'amélioration, mais le fichier est créé
+    assert chemins["production"].read_bytes() == b"modele-courant"
+    assert chemins["meilleur"].read_text() == meilleur_avant  # le meilleur score n'est pas touché
+
+
+def test_existing_production_model_is_kept_when_score_is_not_better(espace):
+    chemins, ecrire = espace
+    ecrire(rapport(2.3, 1.9))
+    promote.promote(**chemins)
+    chemins["modele"].write_bytes(b"autre-modele")
+    assert promote.promote(**chemins) is False  # même score, production présente : inchangée
+    assert chemins["production"].read_bytes() == b"modele-courant"
+
+
 def test_failed_quality_gate_is_never_promoted(espace):
     chemins, ecrire = espace
     ecrire(rapport(9.0, 9.0, statut="failed"))
