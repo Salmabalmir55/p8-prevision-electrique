@@ -3,8 +3,9 @@
 [![CI MLOps](https://github.com/Salmabalmir55/p8-prevision-electrique/actions/workflows/ci.yml/badge.svg)](https://github.com/Salmabalmir55/p8-prevision-electrique/actions/workflows/ci.yml)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-Projet de fin de module DevOps / MLOps (Pr. Soufiane HAMIDA, 2026-2027), sujet **P8 — Séries
-temporelles et déploiement multi-environnements**.
+Projet de fin de module DevOps / MLOps , sujet **P8 - Séries temporelles et déploiement multi-environnements**. </br>
+Réalisé par : BALMIR Salma - RIYAD Houda </br>
+Encadré par : Pr. Soufiane HAMIDA  </br>
 
 Un énergéticien veut prévoir la consommation électrique journalière (en GWh). L'objectif du projet
 n'est pas d'obtenir le meilleur modèle, mais une chaîne **reproductible, versionnée, containerisée
@@ -12,9 +13,8 @@ et automatisée**, déployée dans trois environnements (développement, prépro
 qu'un tiers peut relancer depuis un clone du dépôt.
 
 
-## Démarrage rapide (une seule chaîne de commandes)
+## Démarrage rapide 
 
-Prérequis : Git et Docker Desktop (Docker Compose v2). Aucun autre outil n'est nécessaire.
 
 ```bash
 git clone https://github.com/Salmabalmir55/p8-prevision-electrique.git
