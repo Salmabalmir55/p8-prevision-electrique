@@ -11,12 +11,6 @@ n'est pas d'obtenir le meilleur modèle, mais une chaîne **reproductible, versi
 et automatisée**, déployée dans trois environnements (développement, préproduction, production),
 qu'un tiers peut relancer depuis un clone du dépôt.
 
-## Équipe
-
-| Membre | Responsabilités principales |
-|---|---|
-| Salma | Données, DVC, MLflow, image Docker du pipeline, suivi des erreurs, Grafana |
-| Houda | Modèles, évaluation, API FastAPI, image Docker de service, Prometheus, CI |
 
 ## Démarrage rapide (une seule chaîne de commandes)
 
